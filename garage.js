@@ -1,22 +1,48 @@
 // 자동차 도감: 주식으로 번 현금으로 차를 한 대씩 사서 도감을 채움
-//  - 차 목록·가격·사진은 카 가챠 도감에서 가져옴 (cars.js, img/키.jpg)
+//  - 차 목록·가격·사진은 카 가챠 사이트 도감을 바로 읽어 옴 (못 읽으면 복사본 cars.js, img/키.jpg)
 //  - 산 차는 차고 가치(산 값)로 총 자산에 포함, 팔면 산 값의 80%를 현금으로 돌려받음
-const IMGV = '5';
 const RESALE = 0.8;
 const GRADE = { C: '커먼', R: '레어', SR: '슈퍼 레어', SSR: '스페셜 레어' };
 const TYPE = { sedan: '세단', suv: 'SUV', hatch: '해치백', coupe: '쿠페', truck: '트럭', van: '밴·MPV', mini: '경차' };
-const CARS = (window.CARS_RAW || []).map(([id, name, brand, series, year, type, rar, man], idx) =>
-  ({ id, idx, name, brand, series, year, type, rar, price: man * 10000, photo: `img/${id}.jpg?v=${IMGV}` }));
-const CAR = new Map(CARS.map(c => [c.id, c]));
-// 나라는 브랜드로 (표에 없으면 한국), 메뉴용 브랜드는 시리즈의 가장 최근 차 브랜드로 묶음 (쌍용·KGM → KGM·쌍용)
-CARS.forEach(c => (c.cty = (window.CAR_BRAND_CTY || {})[c.brand] || 'KR'));
-{
+const CARS = [], CAR = new Map();
+// 차 목록 만들기. 나라는 브랜드로 (표에 없으면 한국), 메뉴용 브랜드는 시리즈의 가장 최근 차 브랜드로 묶음 (쌍용·KGM → KGM·쌍용)
+//  - 산 차가 목록에 없더라도 지우지 않음 (카 가챠를 못 불러온 때 새 차가 사라지지 않게)
+function setCars(rows, { brandCty = {}, maker = {}, imgBase = 'img/', imgv = '5' } = {}) {
+  CARS.length = 0; CAR.clear();
+  rows.forEach(([id, name, brand, series, year, type, rar, man], idx) =>
+    CARS.push({ id, idx, name, brand, series, year: +year, type, rar, price: man * 10000, photo: `${imgBase}${id}.jpg?v=${imgv}`,
+      cty: brandCty[brand] || 'KR' }));
   const latest = {};
-  CARS.forEach(c => { if (!latest[c.series] || c.year >= latest[c.series].year) latest[c.series] = c; });
-  CARS.forEach(c => (c.mk = (window.CAR_MAKER || {})[latest[c.series].brand] || latest[c.series].brand));
+  CARS.forEach(c => { CAR.set(c.id, c); if (!latest[c.series] || c.year >= latest[c.series].year) latest[c.series] = c; });
+  CARS.forEach(c => (c.mk = maker[latest[c.series].brand] || latest[c.series].brand));
 }
-// 산 차 중 목록에서 빠진 것은 정리
-for (const id of Object.keys(state.cars)) if (!CAR.has(id)) delete state.cars[id];
+// 우선 이 사이트에 들어 있는 복사본(cars.js)으로 시작
+setCars(window.CARS_RAW || [], { brandCty: window.CAR_BRAND_CTY, maker: window.CAR_MAKER });
+
+// 카 가챠 사이트(같은 github.io 주소)의 도감을 바로 읽어 와서 바꿈 → 카 가챠에 차를 추가하면 여기도 자동으로 생김
+// 못 불러오면(오프라인·내 PC 테스트) 복사본 그대로
+const GACHA = '../car-gacha/';
+async function syncGacha() {
+  try {
+    const res = await fetch(GACHA + 'index.html', { cache: 'no-cache' });
+    if (!res.ok) return;
+    const h = await res.text();
+    const grab = re => (h.match(re) || [])[1];
+    const obj = str => JSON.parse(str.replace(/([{,])\s*([A-Za-z_]\w*)\s*:/g, '$1"$2":')); // {KR:"한국"} → JSON
+    const raw = grab(/const RAW=`([\s\S]*?)`/), price = grab(/const PRICE=Object\.fromEntries\(`([\s\S]*?)`/);
+    if (!raw || !price) return;
+    const P = Object.fromEntries(price.trim().split(/\s+/).map(x => x.split(':')));
+    const rows = raw.trim().split('\n').map(l => l.split('|')).filter(r => r.length >= 7 && P[r[6]])
+      .map(([n, b, se, y, t, r, k]) => [k, n, b, se, +y, t, r, +P[k]]);
+    if (rows.length < CARS.length * 0.9) return; // 이상하게 적게 읽히면 쓰지 않음
+    setCars(rows, {
+      brandCty: obj(grab(/const BRAND_CTY=(\{.*?\});/) || '{}'), maker: obj(grab(/const MAKER=(\{.*?\});/) || '{}'),
+      imgBase: GACHA + 'img/', imgv: grab(/const IMGV="(\w+)"/) || '5',
+    });
+    window.CAR_CTY = { ...window.CAR_CTY, ...obj(grab(/const CTY=(\{.*?\});/) || '{}') };
+    if (state.page === 'cars') renderCars(true);
+  } catch {}
+}
 
 const owned = id => !!state.cars[id];
 const manWon = n => {
@@ -185,3 +211,4 @@ document.addEventListener('keydown', e => {
 $('reset').addEventListener('click', () => setTimeout(() => renderCars(true), 0));
 
 render();
+syncGacha();

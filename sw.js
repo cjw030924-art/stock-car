@@ -1,7 +1,7 @@
 // 서비스 워커: 항상 네트워크에서 최신 파일을 먼저 받고, 오프라인일 때만 저장해 둔 파일 사용
 // 업데이트할 때 index.html 의 ?v= 숫자와 함께 CACHE 이름도 올려 주세요
-const CACHE = 'jh-garage-v1';
-const CORE = ['./', 'index.html', 'style.css?v=1', 'app.js?v=1', 'stocks-data.js?v=1', 'firebase-config.js?v=1', 'cloud.js?v=1', 'cars.js?v=1', 'garage.js?v=1', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'jh-garage-v2';
+const CORE = ['./', 'index.html', 'style.css?v=2', 'app.js?v=2', 'stocks-data.js?v=2', 'firebase-config.js?v=2', 'cloud.js?v=2', 'cars.js?v=2', 'garage.js?v=2', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
