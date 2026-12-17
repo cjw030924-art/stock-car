@@ -1090,7 +1090,8 @@ function rowHTML(code, sub, right1, right2, right2cls, rank) {
       <span class="px"><b>${right1}</b><small class="${right2cls}">${right2}</small></span>
     </li>`;
 }
-const priceText = code => px(code, last(code)).replace('원', '');
+// 목록 가격은 해외 종목도 원화로 (달러는 종목 화면에서 옆에 작게)
+const priceText = code => Math.round(toKRW(code, last(code))).toLocaleString('ko-KR');
 const subOf = code => info(code).sub || code;
 const priceRow = code => rowHTML(code, subOf(code), priceText(code), pct(change(code)), cls(change(code)));
 
@@ -1293,9 +1294,10 @@ function render() {
   if ($('d-logo').dataset.code !== c) { $('d-logo').innerHTML = logoHTML(c); $('d-logo').dataset.code = c; }
   $('d-code').textContent = `${subOf(c)} · ${s.market || (s.mk === 'US' ? '해외' : '국내')}`;
   // 해외 종목은 달러 옆에 원화 환산 가격을 작게
-  $('d-price').innerHTML = px(c, p) + (isUS(c) ? `<small class="krw">${won(toKRW(c, p))}</small>` : '');
+  // 해외 종목도 원화를 먼저 크게, 달러는 옆에 작게
+  $('d-price').innerHTML = won(toKRW(c, p)) + (isUS(c) ? `<small class="krw">${px(c, p)}</small>` : '');
   $('d-price').className = 'big ' + cls(ch);
-  $('d-change').textContent = `${pct(ch)} (${diff > 0 ? '+' : diff < 0 ? '-' : ''}${px(c, Math.abs(diff))})`;
+  $('d-change').textContent = `${pct(ch)} (${diff > 0 ? '+' : diff < 0 ? '-' : ''}${won(toKRW(c, Math.abs(diff)))})`;
   $('d-change').className = cls(ch);
   ensureHist(c);
   redrawChart();
